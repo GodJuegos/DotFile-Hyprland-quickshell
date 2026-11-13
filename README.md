@@ -28,3 +28,31 @@ chmod +x install.sh
   ```bash
   quickshell ipc call welcome show
   ```
+
+## Gestor de arranque UEFI: Aarambh (`accordion`) + GRUB como respaldo
+
+El script [`install-aarambh.sh`](install-aarambh.sh) clona [Aarambh](https://github.com/NarkAgni/aarambh), compila localmente e instala el tema **`accordion`** en la partición EFI manteniendo **GRUB intacto en segundo lugar** como respaldo:
+
+```bash
+chmod +x install-aarambh.sh
+./install-aarambh.sh
+```
+
+Si además usas dual-boot con Windows y quieres regenerar GRUB con `os-prober`:
+
+```bash
+./install-aarambh.sh --update-grub
+```
+
+### Cómo diagnosticar o revertir Aarambh rápidamente
+
+- **Diagnóstico:** `aarambh-debug`
+- **Desinstalar Aarambh desde Linux:**
+  ```bash
+  sudo bash ~/.cache/aarambh/hooks/uninstall.sh
+  ```
+- **Volver a poner GRUB primero en UEFI:**
+  ```bash
+  efibootmgr
+  sudo efibootmgr -o <ID_GRUB>,<ID_WINDOWS>
+  ```

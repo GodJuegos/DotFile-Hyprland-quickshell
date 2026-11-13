@@ -3,21 +3,28 @@
 // MÓDULO: Barra Principal (Bar.qml)
 // =============================================================================
 // DISTRIBUCIÓN:
-// - IZQUIERDA: Botón Buscador (Lupa) + Lista de Aplicaciones Abiertas (Taskbar).
-// - CENTRO: Hora y Fecha (TimeDateModule).
-// - DERECHA: Botón de Audio (AudioButtonModule) + Botón de Apagado (PowerButton).
+// - IZQUIERDA: Logo Hyprland (`HyprlandLogoModule`) + Buscador (`SearchButtonModule`)
+//   + Apps Agrupadas (`WindowListModule`).
+// - CENTRO: Hora y Fecha (`TimeDateModule`) + Mini Reproductor (`MiniMusicModule`).
+// - DERECHA: Monitor Sistema (`SystemMonitorMenu` vía `💧`) + Audio + Apagado.
+// - CAPAS GLOBALES: `WallpaperBackground`, `WallpaperSelector`, `LockScreen`,
+//   `NotificationDropToast`, `ResizeStringsOverlay`, `MusicEdgeWavesOverlay`.
 // =============================================================================
-// CÓMO CAMBIAR EL ORDEN O AGREGAR NUEVOS MÓDULOS:
-// - Cada grupo (leftGroup, centerGroup, rightGroup) es un `Row` en horizontal.
-// - Para cambiar el espacio entre módulos: edita `spacing:` o modifica `barSpacing` en settings.json.
-// - Para agregar un nuevo módulo: simplemente pon el nombre del componente (ej. `MyModule {}`)
-//   dentro del Row deseado (izq, centro o der) y regístralo en `bar/modules/qmldir`.
+// CÓMO CREAR, CAMBIAR DE LUGAR O QUITAR MÓDULOS:
+// 1. Crea el `.qml` en `~/.config/quickshell/bar/modules/` (si es servicio, en `services/`).
+// 2. Regístralo en `~/.config/quickshell/bar/modules/qmldir` (o `services/qmldir`).
+// 3. Instáncialo aquí en `Bar.qml` (en `leftGroup`, `centerGroup`, `rightGroup` o
+//    en `barScope` si es un modal/overlay global) y añade su `IpcHandler` si usa atajo.
+// 4. Si es un `PanelWindow` con blur, añade su `WlrLayershell.namespace` en
+//    `~/.config/hypr/config/rules.lua`.
+// 5. Si lleva atajo de teclado, añádelo en `~/.config/hypr/config/keybinds.lua`.
 // =============================================================================
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import "../components"
 import "../services"
 import "modules"
 
@@ -73,6 +80,25 @@ Scope {
 
     WallpaperSelector {
         id: wallpaperSelectorModal
+    }
+
+    SystemMonitorMenu {
+        id: systemMonitorModal
+    }
+
+    MusicEdgeWavesOverlay {
+        id: musicEdgeWaves
+    }
+
+    IpcHandler {
+        target: "sysmon"
+        function toggle() {
+            if (powerMenuModal.visible) powerMenuModal.close();
+            if (audioMenuModal.visible) audioMenuModal.close();
+            if (controlCenterModal.visible) controlCenterModal.close();
+            if (notificationMenuModal.visible) notificationMenuModal.close();
+            systemMonitorModal.toggle();
+        }
     }
 
     IpcHandler {
@@ -269,18 +295,50 @@ Scope {
                             if (powerMenuModal.visible) powerMenuModal.close();
                             if (audioMenuModal.visible) audioMenuModal.close();
                             if (controlCenterModal.visible) controlCenterModal.close();
+                            if (systemMonitorModal.visible) systemMonitorModal.close();
                             notificationMenuModal.toggle();
+                        }
+                    }
+
+                    // Mini reproductor de música al lado de la hora (estilo agua)
+                    MiniMusicModule {
+                        isVertical: false
+                        onOpenControlCenterRequested: {
+                            if (powerMenuModal.visible) powerMenuModal.close();
+                            if (audioMenuModal.visible) audioMenuModal.close();
+                            if (systemMonitorModal.visible) systemMonitorModal.close();
+                            controlCenterModal.toggle();
                         }
                     }
                 }
 
-                // 3. EXTREMO DERECHO: Botón de Sonido + Botón de Apagado
+                // 3. EXTREMO DERECHO: Monitor Sistema (Agua) + Botón de Sonido + Botón de Apagado
                 // (La bandeja TrayModule se quitó; para volver a mostrarla añade `TrayModule { isVertical: false }` aquí)
                 Row {
                     id: rightGroup
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: barWindow.itemSpacing
+
+                    LiquidCapsule {
+                        isVertical: false
+                        paddingH: 10
+                        paddingV: 6
+                        activeHighlight: systemMonitorModal.visible
+                        accentGlowColor: ThemeService.accentCyan
+                        onClicked: {
+                            if (powerMenuModal.visible) powerMenuModal.close();
+                            if (audioMenuModal.visible) audioMenuModal.close();
+                            if (controlCenterModal.visible) controlCenterModal.close();
+                            systemMonitorModal.toggle();
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "💧"
+                            font.pixelSize: 13
+                            color: systemMonitorModal.visible ? ThemeService.accentCyan : ThemeService.textPrimary
+                        }
+                    }
 
 
                     AudioButtonModule {
