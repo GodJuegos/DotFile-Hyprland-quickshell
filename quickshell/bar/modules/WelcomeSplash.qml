@@ -186,8 +186,7 @@ Scope {
         PanelWindow {
             id: welcomeWin
             required property var modelData
-            required property int index
-            readonly property bool isPrimary: index === 0
+            readonly property bool isPrimary: Quickshell.screens.length > 0 && modelData === Quickshell.screens[0]
 
             screen: modelData
             visible: root.active
