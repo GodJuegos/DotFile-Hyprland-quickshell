@@ -38,10 +38,19 @@ Singleton {
     readonly property string statePath: Quickshell.env("HOME") + "/.config/quickshell/wallpaper_state.json"
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string thumbCacheDir: Quickshell.env("HOME") + "/.cache/qs-wall-thumbs"
+    readonly property string videoOptCacheDir: Quickshell.env("HOME") + "/.cache/qs-wall-videos-opt"
 
     property string wallpaperDir: Quickshell.env("HOME") + "/Imágenes/Wallpapers"
     property string currentWallpaper: "/usr/share/endeavouros/backgrounds/endeavouros-wallpaper.png"
     property bool currentIsVideo: false
+
+    // Opciones avanzadas para videos animados (ahorro de RAM en PCs de 4 GB)
+    property string videoQualityMode: "eco"   // "eco" (720p 30fps sin audio) | "normal" (original)
+    property bool autoPauseVideo: true        // Pausa el video al maximizar / pantalla completa
+    property string optimizedVideoPath: ""
+    readonly property string activeVideoSource: !currentIsVideo ? "" : (
+        (videoQualityMode === "eco" && optimizedVideoPath !== "") ? optimizedVideoPath : currentWallpaper
+    )
 
     // "images" | "videos"
     property string filterMode: "images"
@@ -103,19 +112,46 @@ Singleton {
 
         root.currentWallpaper = path;
         root.currentIsVideo = newIsVid;
+        root.optimizedVideoPath = "";
         saveState();
         analyzePalette(path);
+        if (newIsVid && root.videoQualityMode === "eco") {
+            optimizeVideo(path);
+        }
 
         if (oldPath && oldPath !== path) {
             root.transitionRequested(oldPath, path, oldVideo);
         }
     }
 
+    function setVideoQualityMode(mode) {
+        if (mode !== "eco" && mode !== "normal") return;
+        root.videoQualityMode = mode;
+        saveState();
+        if (mode === "eco" && root.currentIsVideo) {
+            optimizeVideo(root.currentWallpaper);
+        }
+    }
+
+    function setAutoPauseVideo(enabled) {
+        root.autoPauseVideo = Boolean(enabled);
+        saveState();
+    }
+
+    function optimizeVideo(path) {
+        if (!path || !isVideoFile(path)) return;
+        videoOptProc.targetPath = path;
+        if (videoOptProc.running) videoOptProc.running = false;
+        videoOptProc.running = true;
+    }
+
     function saveState() {
         stateFile.setText(JSON.stringify({
             wallpaperDir: root.wallpaperDir,
             currentWallpaper: root.currentWallpaper,
-            currentIsVideo: root.currentIsVideo
+            currentIsVideo: root.currentIsVideo,
+            videoQualityMode: root.videoQualityMode,
+            autoPauseVideo: root.autoPauseVideo
         }, null, 2) + "\n");
     }
 
@@ -132,6 +168,36 @@ Singleton {
         thumbProc.running = true;
     }
 
+    // Transcodifica videos pesados a 720p30 sin audio en caché para ahorrar RAM/VRAM
+    Process {
+        id: videoOptProc
+        property string targetPath: ""
+        command: [
+            "python3", "-c",
+            "import os, sys, hashlib, subprocess\n" +
+            "src, cache_dir = sys.argv[1], sys.argv[2]\n" +
+            "os.makedirs(cache_dir, exist_ok=True)\n" +
+            "h = hashlib.md5(src.encode()).hexdigest()\n" +
+            "dst = os.path.join(cache_dir, h + '_720p30.mp4')\n" +
+            "if not os.path.exists(dst):\n" +
+            "  tmp = dst + '.tmp.mp4'\n" +
+            "  r = subprocess.run(['ffmpeg', '-v', 'quiet', '-y', '-i', src, '-an', '-vf', 'scale=-2:720,fps=30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-movflags', '+faststart', tmp])\n" +
+            "  if r.returncode == 0 and os.path.exists(tmp): os.replace(tmp, dst)\n" +
+            "  elif os.path.exists(tmp): os.remove(tmp)\n" +
+            "if os.path.exists(dst): print(dst)",
+            videoOptProc.targetPath,
+            root.videoOptCacheDir
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = this.text.trim();
+                if (out !== "" && root.currentWallpaper === videoOptProc.targetPath) {
+                    root.optimizedVideoPath = out;
+                }
+            }
+        }
+    }
+
     FileView {
         id: stateFile
         path: root.statePath
@@ -140,12 +206,21 @@ Singleton {
                 var obj = JSON.parse(stateFile.text());
                 if (obj) {
                     if (obj.wallpaperDir) root.wallpaperDir = obj.wallpaperDir;
+                    if (obj.videoQualityMode === "eco" || obj.videoQualityMode === "normal") {
+                        root.videoQualityMode = obj.videoQualityMode;
+                    }
+                    if (obj.autoPauseVideo !== undefined) {
+                        root.autoPauseVideo = Boolean(obj.autoPauseVideo);
+                    }
                     if (obj.currentWallpaper) {
                         root.currentWallpaper = obj.currentWallpaper;
                         root.currentIsVideo = obj.currentIsVideo !== undefined
                             ? Boolean(obj.currentIsVideo)
                             : root.isVideoFile(obj.currentWallpaper);
                         root.analyzePalette(root.currentWallpaper);
+                        if (root.currentIsVideo && root.videoQualityMode === "eco") {
+                            root.optimizeVideo(root.currentWallpaper);
+                        }
                     }
                 }
             } catch (e) {}

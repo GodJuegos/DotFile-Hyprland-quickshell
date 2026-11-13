@@ -18,6 +18,7 @@ SystemMonitorMenu 1.0 SystemMonitorMenu.qml
 TimeDateModule 1.0 TimeDateModule.qml
 TrayModule 1.0 TrayModule.qml
 UserSwitchOverlay 1.0 UserSwitchOverlay.qml
+VideoWallpaperLayer 1.0 VideoWallpaperLayer.qml
 WallpaperBackground 1.0 WallpaperBackground.qml
 WallpaperSelector 1.0 WallpaperSelector.qml
 WelcomeSplash 1.0 WelcomeSplash.qml

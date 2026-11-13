@@ -114,11 +114,11 @@ PanelWindow {
             "ma = mem.get('MemAvailable', 0)\n" +
             "mu = max(0, mt - ma)\n" +
             "temp = 0.0\n" +
-            "for z in sorted(glob.glob('/sys/class/thermal/thermal_zone*/temp')):\n" +
+            "for z in sorted(glob.glob('/sys/class/hwmon/hwmon*/temp*_input')) + sorted(glob.glob('/sys/class/thermal/thermal_zone*/temp')):\n" +
             "  try:\n" +
             "    v = int(open(z).read().strip())\n" +
             "    if v > 1000: v = v / 1000.0\n" +
-            "    if 10 < v < 120: temp = v; break\n" +
+            "    if 15 < v < 115: temp = v; break\n" +
             "  except: pass\n" +
             "du = shutil.disk_usage('/')\n" +
             "rx = tx = 0\n" +

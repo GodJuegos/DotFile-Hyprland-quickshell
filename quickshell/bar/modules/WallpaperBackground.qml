@@ -21,7 +21,6 @@
 // =============================================================================
 
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Wayland
 import "../../services"
@@ -105,28 +104,11 @@ Scope {
                 sourceSize.height: bgWin.height > 0 ? bgWin.height : 1080
             }
 
-            // Modo ANIMADO bajo demanda: solo existe en RAM si el fondo es video
+            // Modo ANIMADO bajo demanda: carga `VideoWallpaperLayer.qml` solo si el fondo es video
             Loader {
                 anchors.fill: parent
-                active: WallpaperService.currentIsVideo && WallpaperService.currentWallpaper !== ""
-                sourceComponent: Component {
-                    Item {
-                        anchors.fill: parent
-                        MediaPlayer {
-                            id: bgVideoPlayer
-                            source: "file://" + WallpaperService.currentWallpaper
-                            loops: MediaPlayer.Infinite
-                            audioOutput: AudioOutput { muted: true }
-                            videoOutput: bgVideoOut
-                            Component.onCompleted: play()
-                        }
-                        VideoOutput {
-                            id: bgVideoOut
-                            anchors.fill: parent
-                            fillMode: VideoOutput.PreserveAspectCrop
-                        }
-                    }
-                }
+                active: WallpaperService.currentIsVideo && WallpaperService.activeVideoSource !== ""
+                source: active ? "VideoWallpaperLayer.qml" : ""
             }
 
             // Canvas de transición bajo demanda: se destruye al terminar los 950ms para ahorrar RAM

@@ -33,6 +33,7 @@ PanelWindow {
 
     property bool isOpen: false
     property int currentIndex: 0
+    property bool showVideoOpts: false
 
     visible: isOpen
     anchors {
@@ -231,6 +232,147 @@ PanelWindow {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.openNativeFolderPicker()
+                }
+            }
+
+            // Botón Opciones Avanzadas de Video (Optimización RAM)
+            Rectangle {
+                height: 36
+                width: optBtnText.implicitWidth + 24
+                radius: 18
+                color: root.showVideoOpts ? ThemeService.accentCyan : "#cc101420"
+                border.width: 1
+                border.color: "#44ffffff"
+
+                Text {
+                    id: optBtnText
+                    anchors.centerIn: parent
+                    text: "⚙ Opciones Video"
+                    color: root.showVideoOpts ? "#0b0e17" : ThemeService.textPrimary
+                    font.family: ThemeService.fontFamily
+                    font.pixelSize: 12
+                    font.bold: root.showVideoOpts
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.showVideoOpts = !root.showVideoOpts
+                }
+            }
+        }
+
+        // Panel Opciones Avanzadas de Video (Calidad Eco vs Original + Auto-pausa)
+        Rectangle {
+            visible: root.showVideoOpts
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: topControls.top
+            anchors.bottomMargin: 10
+            width: 470
+            height: 112
+            radius: 16
+            color: "#e6121624"
+            border.width: 1
+            border.color: ThemeService.accentCyan
+            z: 200
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                // Fila 1: Calidad / Optimización de video
+                Row {
+                    width: parent.width
+                    spacing: 8
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Video:"
+                        color: ThemeService.textSecondary
+                        font.family: ThemeService.fontFamily
+                        font.pixelSize: 12
+                        font.bold: true
+                        width: 58
+                    }
+                    Rectangle {
+                        height: 28
+                        width: ecoTxt.implicitWidth + 18
+                        radius: 14
+                        color: WallpaperService.videoQualityMode === "eco" ? ThemeService.accentCyan : "#22ffffff"
+                        Text {
+                            id: ecoTxt
+                            anchors.centerIn: parent
+                            text: "🌿 Eco 720p30 (Ahorra RAM)"
+                            color: WallpaperService.videoQualityMode === "eco" ? "#0b0e17" : ThemeService.textPrimary
+                            font.family: ThemeService.fontFamily
+                            font.pixelSize: 11
+                            font.bold: WallpaperService.videoQualityMode === "eco"
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: WallpaperService.setVideoQualityMode("eco")
+                        }
+                    }
+                    Rectangle {
+                        height: 28
+                        width: normTxt.implicitWidth + 18
+                        radius: 14
+                        color: WallpaperService.videoQualityMode === "normal" ? ThemeService.accentCyan : "#22ffffff"
+                        Text {
+                            id: normTxt
+                            anchors.centerIn: parent
+                            text: "✨ Original (RAM de sobra)"
+                            color: WallpaperService.videoQualityMode === "normal" ? "#0b0e17" : ThemeService.textPrimary
+                            font.family: ThemeService.fontFamily
+                            font.pixelSize: 11
+                            font.bold: WallpaperService.videoQualityMode === "normal"
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: WallpaperService.setVideoQualityMode("normal")
+                        }
+                    }
+                }
+
+                // Fila 2: Auto-pausa con ventanas en pantalla completa
+                Row {
+                    width: parent.width
+                    spacing: 8
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Auto-pausa en pantalla completa / maximizada:"
+                        color: ThemeService.textSecondary
+                        font.family: ThemeService.fontFamily
+                        font.pixelSize: 12
+                    }
+                    Rectangle {
+                        height: 26
+                        width: apTxt.implicitWidth + 18
+                        radius: 13
+                        color: WallpaperService.autoPauseVideo ? ThemeService.accentGreen : "#33ffffff"
+                        Text {
+                            id: apTxt
+                            anchors.centerIn: parent
+                            text: WallpaperService.autoPauseVideo ? "Activado" : "Desactivado"
+                            color: WallpaperService.autoPauseVideo ? "#0b0e17" : ThemeService.textPrimary
+                            font.family: ThemeService.fontFamily
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: WallpaperService.setAutoPauseVideo(!WallpaperService.autoPauseVideo)
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Consejo: Con fondos estáticos (.jpg/.png) el reproductor de video se descarga por completo."
+                    color: ThemeService.textMuted
+                    font.family: ThemeService.fontFamily
+                    font.pixelSize: 10
                 }
             }
         }
