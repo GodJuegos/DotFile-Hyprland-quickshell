@@ -27,6 +27,18 @@ if $INSTALL_DEPS; then
         qt6-multimedia
         qt6-multimedia-ffmpeg
         ffmpeg
+        python
+        playerctl
+        wireplumber
+        brightnessctl
+        networkmanager
+        bluez-utils
+        power-profiles-daemon
+        grim
+        slurp
+        satty
+        kitty
+        nemo
         adwaita-fonts
         noto-fonts
         noto-fonts-emoji
