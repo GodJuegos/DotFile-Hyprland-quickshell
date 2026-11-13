@@ -1,0 +1,6 @@
+module qs.services
+singleton ConfigService 1.0 ConfigService.qml
+singleton DateTimeService 1.0 DateTimeService.qml
+singleton NotificationService 1.0 NotificationService.qml
+singleton ThemeService 1.0 ThemeService.qml
+singleton WallpaperService 1.0 WallpaperService.qml

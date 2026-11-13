@@ -1,0 +1,5 @@
+module qs.components
+LiquidCapsule 1.0 LiquidCapsule.qml
+WaterFill 1.0 WaterFill.qml
+LiquidHoldButton 1.0 LiquidHoldButton.qml
+EnergyBeams 1.0 EnergyBeams.qml

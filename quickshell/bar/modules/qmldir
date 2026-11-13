@@ -1,0 +1,25 @@
+module qs.bar.modules
+AppLauncherModule 1.0 AppLauncherModule.qml
+ArchLogoModule 1.0 ArchLogoModule.qml
+AudioButtonModule 1.0 AudioButtonModule.qml
+AudioMenu 1.0 AudioMenu.qml
+ControlCenterMenu 1.0 ControlCenterMenu.qml
+HyprlandLogoModule 1.0 HyprlandLogoModule.qml
+LockScreen 1.0 LockScreen.qml
+MiniMusicModule 1.0 MiniMusicModule.qml
+MusicEdgeWavesOverlay 1.0 MusicEdgeWavesOverlay.qml
+NotificationDropToast 1.0 NotificationDropToast.qml
+NotificationMenu 1.0 NotificationMenu.qml
+PowerButton 1.0 PowerButton.qml
+PowerMenu 1.0 PowerMenu.qml
+ResizeStringsOverlay 1.0 ResizeStringsOverlay.qml
+SearchButtonModule 1.0 SearchButtonModule.qml
+SystemMonitorMenu 1.0 SystemMonitorMenu.qml
+TimeDateModule 1.0 TimeDateModule.qml
+TrayModule 1.0 TrayModule.qml
+UserSwitchOverlay 1.0 UserSwitchOverlay.qml
+WallpaperBackground 1.0 WallpaperBackground.qml
+WallpaperSelector 1.0 WallpaperSelector.qml
+WelcomeSplash 1.0 WelcomeSplash.qml
+WindowGroupMenu 1.0 WindowGroupMenu.qml
+WindowListModule 1.0 WindowListModule.qml
