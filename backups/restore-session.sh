@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Recuperador de sesión Antigravity + proyectos asociados
+# Recuperador de sesiones Antigravity + proyectos asociados
 # =============================================================================
 # Uso:
-#   ./restore-session.sh                         -> Busca session-*.zip en esta carpeta
-#   ./restore-session.sh ruta/al/session.zip     -> Restaura el zip indicado
+#   ./restore-session.sh                         -> Restaura TODOS los session-*.zip de esta carpeta
+#   ./restore-session.sh ruta/al/session.zip     -> Restaura solo el zip indicado
 #   ./restore-session.sh --clone-projects [zip]  -> También clona los proyectos si faltan
 # =============================================================================
 
@@ -13,7 +13,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AGY_DIR="${ANTIGRAVITY_HOME:-$HOME/.gemini/antigravity}"
 CLONE_PROJECTS=false
-ZIP_PATH=""
+TARGET_ZIP=""
 
 for arg in "$@"; do
     case "$arg" in
@@ -23,27 +23,42 @@ for arg in "$@"; do
             exit 0
             ;;
         *)
-            ZIP_PATH="$arg"
+            TARGET_ZIP="$arg"
             ;;
     esac
 done
 
-if [[ -z "$ZIP_PATH" ]]; then
-    ZIP_PATH="$(find "$SCRIPT_DIR" -maxdepth 1 -name 'session-*.zip' | head -n 1 || true)"
+ZIPS=()
+if [[ -n "$TARGET_ZIP" ]]; then
+    if [[ ! -f "$TARGET_ZIP" ]]; then
+        echo "Error: No existe el archivo $TARGET_ZIP"
+        exit 1
+    fi
+    ZIPS=("$TARGET_ZIP")
+else
+    while IFS= read -r z; do
+        ZIPS+=("$z")
+    done < <(find "$SCRIPT_DIR" -maxdepth 1 -name 'session-*.zip' | sort)
+    while IFS= read -r first_part; do
+        ZIPS+=("${first_part%.part001}")
+    done < <(find "$SCRIPT_DIR" -maxdepth 1 -name 'session-*.zip.part001' | sort)
 fi
 
-if [[ -z "$ZIP_PATH" || ! -f "$ZIP_PATH" ]]; then
+if [[ ${#ZIPS[@]} -eq 0 ]]; then
     echo "Error: No se encontró ningún archivo session-*.zip en $SCRIPT_DIR"
     exit 1
 fi
 
-echo "==> Restaurando sesión de Antigravity desde: $ZIP_PATH"
-echo "==> Destino Antigravity:                   $AGY_DIR"
+echo "==> Restaurando ${#ZIPS[@]} sesión(es) de Antigravity en: $AGY_DIR"
 
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
-
-python3 - "$ZIP_PATH" "$TMP_DIR" "$AGY_DIR" "$CLONE_PROJECTS" <<'PYEOF'
+for ZIP_PATH in "${ZIPS[@]}"; do
+    TMP_DIR="$(mktemp -d)"
+    ACTUAL_ZIP="$ZIP_PATH"
+    if [[ ! -f "$ACTUAL_ZIP" && -f "${ZIP_PATH}.part001" ]]; then
+        ACTUAL_ZIP="$TMP_DIR/combined.zip"
+        cat "${ZIP_PATH}".part* > "$ACTUAL_ZIP"
+    fi
+    python3 - "$ACTUAL_ZIP" "$TMP_DIR" "$AGY_DIR" "$CLONE_PROJECTS" <<'PYEOF'
 import json
 import os
 import shutil
@@ -64,7 +79,7 @@ for sub in ("conversations", "annotations", "chapter_titles", "brain"):
         continue
     dst = os.path.join(agy_dir, sub)
     os.makedirs(dst, exist_ok=True)
-    for root, dirs, files in os.walk(src):
+    for root, _, files in os.walk(src):
         rel = os.path.relpath(root, src)
         target_root = dst if rel == "." else os.path.join(dst, rel)
         os.makedirs(target_root, exist_ok=True)
@@ -83,7 +98,6 @@ if os.path.isfile(manifest_path):
 
 source_home = manifest.get("source_home", "")
 
-# Registra la sesión en conversation_summaries.db para que aparezca en Antigravity con su proyecto
 sum_src = os.path.join(tmp_dir, "summary.db")
 sum_dst = os.path.join(agy_dir, "conversation_summaries.db")
 if os.path.isfile(sum_src):
@@ -112,25 +126,20 @@ if os.path.isfile(sum_src):
         s_out.execute(f"INSERT OR REPLACE INTO conversation_summaries VALUES ({placeholders})", row_list)
         s_out.commit()
         s_out.close()
-        print("    [OK] Sesión indexada en conversation_summaries.db")
     s_in.close()
 
-if manifest:
-    print(f"==> Sesión ID: {manifest.get('session_id', 'desconocida')}")
-    for proj in manifest.get("projects", []):
-        target_dir = os.path.expanduser(proj.get("path", ""))
-        remote = proj.get("git_remote", "")
-        if target_dir and os.path.isdir(target_dir):
-            print(f"    [OK] Proyecto existente: {target_dir}")
-        elif target_dir and remote and clone_flag:
-            os.makedirs(os.path.dirname(target_dir), exist_ok=True)
-            print(f"    [CLONANDO] {remote} -> {target_dir}")
-            subprocess.run(["git", "clone", remote, target_dir], check=False)
-        else:
-            print(f"    [FALTA] {target_dir} (remote: {remote or 'local'})")
-            if remote:
-                print(f"            Ejecuta con --clone-projects o: git clone {remote} {target_dir}")
+title = manifest.get("title") or manifest.get("session_id") or os.path.basename(zip_path)
+print(f"    [OK] {title}")
+for proj in manifest.get("projects", []):
+    target_dir = os.path.expanduser(proj.get("path", ""))
+    remote = proj.get("git_remote", "")
+    if target_dir and not os.path.isdir(target_dir) and remote and clone_flag:
+        os.makedirs(os.path.dirname(target_dir), exist_ok=True)
+        print(f"         [CLONANDO] {remote} -> {target_dir}")
+        subprocess.run(["git", "clone", remote, target_dir], check=False)
 PYEOF
+    rm -rf "$TMP_DIR"
+done
 
-echo "==> ¡Sesión de Antigravity restaurada correctamente!"
-echo "    Reinicia Antigravity IDE para ver la conversación y su proyecto."
+echo "==> ¡Sesiones de Antigravity restauradas!"
+echo "    Reinicia Antigravity IDE para ver todas las conversaciones y sus proyectos."
