@@ -4,7 +4,9 @@
 # =============================================================================
 # Uso:
 #   ./install.sh                -> Instala configs, video de bienvenida y fondo
-#   ./install.sh --install-deps -> También instala dependencias en Arch Linux
+#   ./install.sh --install-deps -> Instala dependencias en Arch Linux + configs
+#   ./install.sh --with-aarambh -> También ejecuta install-aarambh.sh (requiere sudo)
+#   Se pueden combinar: ./install.sh --install-deps --with-aarambh
 # =============================================================================
 
 set -euo pipefail
@@ -15,9 +17,23 @@ WALLPAPER_DIR="$HOME/Imágenes/wallaper"
 BACKUP_SUFFIX="backup-$(date +%Y%m%d-%H%M%S)"
 
 INSTALL_DEPS=false
-if [[ "${1:-}" == "--install-deps" ]]; then
-    INSTALL_DEPS=true
-fi
+WITH_AARAMBH=false
+
+for arg in "$@"; do
+    case "$arg" in
+        --install-deps) INSTALL_DEPS=true ;;
+        --with-aarambh) WITH_AARAMBH=true ;;
+        -h|--help)
+            echo "Uso: ./install.sh [--install-deps] [--with-aarambh]"
+            exit 0
+            ;;
+        *)
+            echo "Opción desconocida: $arg"
+            echo "Uso: ./install.sh [--install-deps] [--with-aarambh]"
+            exit 1
+            ;;
+    esac
+done
 
 echo "==> Instalando DotFile-Hyprland-quickshell para el usuario: $USER"
 
@@ -40,10 +56,13 @@ if $INSTALL_DEPS; then
         kitty
         nemo
         adwaita-fonts
+        adwaita-icon-theme
+        adwaita-cursors
         noto-fonts
         noto-fonts-emoji
         libnotify
         yad
+        xdg-desktop-portal-hyprland
     )
     if command -v pacman >/dev/null 2>&1; then
         sudo pacman -S --needed --noconfirm "${PKGS[@]}"
@@ -54,6 +73,15 @@ if $INSTALL_DEPS; then
         paru -S --needed --noconfirm hyprland-git quickshell-git || true
     else
         echo "Nota: Asegúrate de tener instalados 'hyprland-git' y 'quickshell-git' desde AUR."
+    fi
+
+    # Habilita servicios clave si systemd está disponible
+    if command -v systemctl >/dev/null 2>&1; then
+        for svc in NetworkManager power-profiles-daemon; do
+            if systemctl list-unit-files "${svc}.service" >/dev/null 2>&1; then
+                sudo systemctl enable --now "${svc}.service" >/dev/null 2>&1 || true
+            fi
+        done
     fi
 fi
 
@@ -72,9 +100,9 @@ echo "==> Copiando configuración de Hyprland y Quickshell..."
 cp -a "$REPO_DIR/hypr" "$CONFIG_DIR/hypr"
 cp -a "$REPO_DIR/quickshell" "$CONFIG_DIR/quickshell"
 
-# Permisos de ejecución para scripts
-if [[ -f "$CONFIG_DIR/quickshell/scripts/switch_user.sh" ]]; then
-    chmod +x "$CONFIG_DIR/quickshell/scripts/switch_user.sh"
+# Permisos de ejecución para todos los scripts de Quickshell
+if [[ -d "$CONFIG_DIR/quickshell/scripts" ]]; then
+    chmod +x "$CONFIG_DIR/quickshell/scripts/"*.sh 2>/dev/null || true
 fi
 
 # Fondo de pantalla predeterminado para aplicar el mismo estilo Liquid Glass sin errores
@@ -91,10 +119,19 @@ cat > "$CONFIG_DIR/quickshell/wallpaper_state.json" <<EOF
 }
 EOF
 
+if $WITH_AARAMBH && [[ -x "$REPO_DIR/install-aarambh.sh" ]]; then
+    echo "==> Ejecutando instalador del tema de arranque Aarambh..."
+    sudo "$REPO_DIR/install-aarambh.sh"
+fi
+
 echo "==> ¡Instalación completada!"
 echo "    - Hyprland:  $CONFIG_DIR/hypr"
 echo "    - Quickshell:$CONFIG_DIR/quickshell"
-echo "    - Video:     $CONFIG_DIR/quickshell/assets/videos/welcome.mp4"
+if [[ -f "$CONFIG_DIR/quickshell/assets/videos/welcome.mp4" ]]; then
+    echo "    - Video:     $CONFIG_DIR/quickshell/assets/videos/welcome.mp4 (OK)"
+else
+    echo "    - Aviso:     No se encontró welcome.mp4 en assets/videos/"
+fi
 echo "    - Wallpaper: $WALLPAPER_DIR/fondo4.jpg"
 
 # Si Hyprland está activo, recarga Quickshell para aplicar el estilo al instante
@@ -102,4 +139,5 @@ if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v quickshell >/dev/nu
     echo "==> Reiniciando Quickshell en la sesión actual..."
     pkill -x quickshell >/dev/null 2>&1 || true
     nohup quickshell >/dev/null 2>&1 &
+    echo "    - Puedes probar el video de bienvenida con: quickshell ipc call welcome show"
 fi
