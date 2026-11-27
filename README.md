@@ -20,7 +20,22 @@ chmod +x install.sh
 ./install.sh --install-deps
 ```
 
+Si también quieres instalar el gestor de arranque Aarambh en el mismo paso:
+
+```bash
+./install.sh --install-deps --with-aarambh
+```
+
 > Si ya tienes Hyprland y Quickshell instalados, puedes ejecutar simplemente `./install.sh`. El script respalda automáticamente cualquier `~/.config/hypr` o `~/.config/quickshell` previo con fecha y hora, copia el video de bienvenida y configura el fondo predeterminado para tu `$HOME`.
+
+### Video de bienvenida incluido
+
+- **Ya viene incluido en el repositorio** en [`quickshell/assets/videos/welcome.mp4`](quickshell/assets/videos/welcome.mp4) y `./install.sh` lo instala automáticamente en `~/.config/quickshell/assets/videos/welcome.mp4` (junto con `qt6-multimedia` y `qt6-multimedia-ffmpeg` si usas `--install-deps`).
+- Se reproduce automáticamente la primera vez que entras a Hyprland en cada sesión.
+- Si deseas usar otro video propio, solo reemplaza ese archivo:
+  ```bash
+  cp /ruta/a/tu_video.mp4 ~/.config/quickshell/assets/videos/welcome.mp4
+  ```
 
 ## Comandos útiles
 
