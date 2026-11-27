@@ -26,6 +26,12 @@ Si también quieres instalar el gestor de arranque Aarambh en el mismo paso:
 ./install.sh --install-deps --with-aarambh
 ```
 
+Para aplicar las optimizaciones de RAM (`zram` comprimido con `zstd`, ajuste `sysctl` y limpieza de caché QML; también se ejecuta automáticamente con `--install-deps`):
+
+```bash
+./install.sh --optimize
+```
+
 > Si ya tienes Hyprland y Quickshell instalados, puedes ejecutar simplemente `./install.sh`. El script respalda automáticamente cualquier `~/.config/hypr` o `~/.config/quickshell` previo con fecha y hora, copia el video de bienvenida y configura el fondo predeterminado para tu `$HOME`.
 
 ### Video de bienvenida incluido

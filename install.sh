@@ -4,7 +4,8 @@
 # =============================================================================
 # Uso:
 #   ./install.sh                -> Instala configs, video de bienvenida y fondo
-#   ./install.sh --install-deps -> Instala dependencias en Arch Linux + configs
+#   ./install.sh --install-deps -> Instala dependencias en Arch Linux + configs + zram
+#   ./install.sh --optimize     -> Configura zram (swap comprimido en RAM) y limpia caché QML
 #   ./install.sh --with-aarambh -> También ejecuta install-aarambh.sh (requiere sudo)
 #   Se pueden combinar: ./install.sh --install-deps --with-aarambh
 # =============================================================================
@@ -18,22 +19,68 @@ BACKUP_SUFFIX="backup-$(date +%Y%m%d-%H%M%S)"
 
 INSTALL_DEPS=false
 WITH_AARAMBH=false
+OPTIMIZE=false
 
 for arg in "$@"; do
     case "$arg" in
-        --install-deps) INSTALL_DEPS=true ;;
+        --install-deps)
+            INSTALL_DEPS=true
+            OPTIMIZE=true
+            ;;
+        --optimize) OPTIMIZE=true ;;
         --with-aarambh) WITH_AARAMBH=true ;;
         -h|--help)
-            echo "Uso: ./install.sh [--install-deps] [--with-aarambh]"
+            echo "Uso: ./install.sh [--install-deps] [--optimize] [--with-aarambh]"
             exit 0
             ;;
         *)
             echo "Opción desconocida: $arg"
-            echo "Uso: ./install.sh [--install-deps] [--with-aarambh]"
+            echo "Uso: ./install.sh [--install-deps] [--optimize] [--with-aarambh]"
             exit 1
             ;;
     esac
 done
+
+apply_ram_optimizations() {
+    echo "==> Aplicando optimizaciones de RAM y rendimiento..."
+
+    # 1. Limpia caché QML/Quickshell acumulada
+    rm -rf "$HOME/.cache/quickshell" "$HOME/.cache/qmlcache" 2>/dev/null || true
+
+    # 2. Configura zram (swap comprimido en RAM con zstd) en Arch/systemd
+    if command -v systemctl >/dev/null 2>&1; then
+        if ! command -v zram-generator >/dev/null 2>&1 && [[ ! -x /usr/lib/systemd/system-generators/zram-generator ]]; then
+            if command -v pacman >/dev/null 2>&1; then
+                echo "    - Instalando zram-generator..."
+                sudo pacman -S --needed --noconfirm zram-generator
+            fi
+        fi
+
+        if [[ -x /usr/lib/systemd/system-generators/zram-generator ]] || command -v zram-generator >/dev/null 2>&1; then
+            echo "    - Configurando /etc/systemd/zram-generator.conf (zstd, 50% RAM)..."
+            sudo tee /etc/systemd/zram-generator.conf >/dev/null <<'ZRAM_EOF'
+[zram0]
+zram-size = ram / 2
+compression-algorithm = zstd
+swap-priority = 100
+ZRAM_EOF
+
+            echo "    - Ajustando sysctl para zram (/etc/sysctl.d/99-zram.conf)..."
+            sudo tee /etc/sysctl.d/99-zram.conf >/dev/null <<'SYSCTL_EOF'
+vm.swappiness = 180
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+vm.page-cluster = 0
+SYSCTL_EOF
+
+            sudo sysctl --system >/dev/null 2>&1 || true
+            sudo systemctl daemon-reload
+            sudo systemctl start systemd-zram-setup@zram0.service >/dev/null 2>&1 || true
+            echo "    - zram activo:"
+            swapon --show || true
+        fi
+    fi
+}
 
 echo "==> Instalando DotFile-Hyprland-quickshell para el usuario: $USER"
 
@@ -63,6 +110,7 @@ if $INSTALL_DEPS; then
         libnotify
         yad
         xdg-desktop-portal-hyprland
+        zram-generator
     )
     if command -v pacman >/dev/null 2>&1; then
         sudo pacman -S --needed --noconfirm "${PKGS[@]}"
@@ -118,6 +166,10 @@ cat > "$CONFIG_DIR/quickshell/wallpaper_state.json" <<EOF
   "currentIsVideo": false
 }
 EOF
+
+if $OPTIMIZE; then
+    apply_ram_optimizations
+fi
 
 if $WITH_AARAMBH && [[ -x "$REPO_DIR/install-aarambh.sh" ]]; then
     echo "==> Ejecutando instalador del tema de arranque Aarambh..."
