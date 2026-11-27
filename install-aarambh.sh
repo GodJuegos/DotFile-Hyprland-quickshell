@@ -174,6 +174,71 @@ fi
 echo "==> [5/6] Instalando Aarambh con el tema '$THEME' (GRUB queda como respaldo)..."
 sudo make install THEME="$THEME"
 
+sync_windows_efi() {
+    local target_efi="$ESP_MOUNT/EFI/Microsoft/Boot/bootmgfw.efi"
+    local conf_file="$ESP_MOUNT/EFI/aarambh/aarambh.conf"
+    local esp_source
+    esp_source="$(findmnt -rn -o SOURCE "$ESP_MOUNT" || true)"
+
+    if sudo test -f "$target_efi"; then
+        return 0
+    fi
+
+    echo "==> Buscando Windows Boot Manager en otras particiones EFI..."
+    while IFS= read -r part; do
+        [[ -z "$part" || "$part" == "$esp_source" ]] && continue
+
+        local existing_mnt=""
+        local tmp_mnt=""
+        local src_mnt=""
+        existing_mnt="$(findmnt -rn -S "$part" -o TARGET 2>/dev/null | head -n1 || true)"
+
+        if [[ -n "$existing_mnt" ]]; then
+            src_mnt="$existing_mnt"
+        else
+            tmp_mnt="$(mktemp -d)"
+            if sudo mount -o ro "$part" "$tmp_mnt" 2>/dev/null; then
+                src_mnt="$tmp_mnt"
+            else
+                rmdir "$tmp_mnt" 2>/dev/null || true
+                continue
+            fi
+        fi
+
+        if sudo test -f "$src_mnt/EFI/Microsoft/Boot/bootmgfw.efi"; then
+            echo "    - Encontrado en $part; copiando EFI/Microsoft a $ESP_MOUNT/EFI/..."
+            sudo cp -r "$src_mnt/EFI/Microsoft" "$ESP_MOUNT/EFI/"
+            if [[ -n "$tmp_mnt" ]]; then
+                sudo umount "$tmp_mnt" 2>/dev/null || true
+                rmdir "$tmp_mnt" 2>/dev/null || true
+            fi
+
+            if sudo test -f "$conf_file" && ! sudo grep -q "bootmgfw.efi" "$conf_file"; then
+                sudo python3 - "$conf_file" <<'PYEOF'
+import sys
+p = sys.argv[1]
+txt = open(p).read()
+win = "entry Windows   | \\EFI\\Microsoft\\Boot\\bootmgfw.efi | logos/windows.png | backgrounds/windows.jpg | windows | #0078d4\n"
+if "entry Firmware" in txt:
+    txt = txt.replace("entry Firmware", win + "entry Firmware", 1)
+else:
+    txt += "\n" + win
+open(p, "w").write(txt)
+PYEOF
+                echo "    - Entrada 'Windows' agregada a $conf_file"
+            fi
+            return 0
+        fi
+
+        if [[ -n "$tmp_mnt" ]]; then
+            sudo umount "$tmp_mnt" 2>/dev/null || true
+            rmdir "$tmp_mnt" 2>/dev/null || true
+        fi
+    done < <(lsblk -rnpo NAME,FSTYPE | awk '$2 == "vfat" {print $1}')
+}
+
+sync_windows_efi
+
 if $UPDATE_GRUB && [[ -f /etc/default/grub ]]; then
     echo "==> Actualizando configuración de respaldo de GRUB (os-prober)..."
     if grep -q "^#\?GRUB_DISABLE_OS_PROBER=" /etc/default/grub; then
